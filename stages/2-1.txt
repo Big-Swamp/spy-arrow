@@ -1,0 +1,14 @@
+# Stage 2-1
+turns 7
+flips 1
+board
+RRDDD
+RLRDD
+RLULD
+UUDLD
+ULLLU
+spy 2 1
+door 0 4
+robot plus 0 3
+robot arrow 1 0
+answer RFDRUUUR

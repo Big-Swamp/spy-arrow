@@ -1,0 +1,14 @@
+# Stage 1-3
+turns 8
+flips 0
+board
+DRDDD
+DDUUL
+RUURU
+DLRLD
+ULUUU
+spy 0 4
+door 3 1
+robot plus 3 3
+robot plus 1 2
+answer DDDDLLLU

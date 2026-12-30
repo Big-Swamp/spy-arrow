@@ -1,0 +1,17 @@
+# Stage 2-4
+turns 8
+flips 2
+board
+RRLDRL
+RUDULL
+ULLLLL
+RULLRD
+UDLLRD
+RLULRU
+spy 2 1
+door 0 5
+robot plus 1 3
+robot arrow 3 2
+robot arrow 0 2
+robot diagonal 5 0
+answer FRFDRRRUUU

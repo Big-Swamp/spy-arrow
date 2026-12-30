@@ -1,0 +1,18 @@
+# Stage 2-3
+turns 10
+flips 2
+board
+DDRRDL
+URUDUU
+DLUUDU
+RDRRUL
+URULUU
+ULRLRL
+spy 0 5
+door 3 0
+robot plus 2 5
+robot plus 2 3
+robot arrow 2 2
+robot lamp 0 0 L
+robot diagonal 5 3
+answer LDFDFRDLLLLL

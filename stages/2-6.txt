@@ -1,0 +1,15 @@
+# Stage 2-6
+turns 10
+flips 2
+board
+RRDRDRD
+RURULLD
+RRRRDUL
+ULLLRUU
+...U...
+spy 1 6
+door 3 0
+robot arrow 0 1
+robot plus 3 6
+robot arrow 4 3
+answer LFULDFLLLDDL

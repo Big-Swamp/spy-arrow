@@ -1,0 +1,15 @@
+# Stage 1-5
+turns 9
+flips 0
+board
+RRDDRD
+RUDDRL
+DRDDLD
+DLDLUL
+RLRUUL
+spy 0 1
+door 4 4
+robot plus 1 5
+robot plus 1 0
+robot arrow 1 2
+answer RDDDDRURD
