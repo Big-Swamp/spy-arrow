@@ -37,22 +37,22 @@ C言語と[raylib](https://www.raylib.com/)で作っています。
 
 ## 動かし方
 
-Cコンパイラ、make、raylib 4.0以降が必要です。
-
 macOS:
 
 ```
-brew install raylib
+xcode-select --install
 make run
 ```
 
-Linux:
+`xcode-select --install`はCコンパイラとmakeを入れるコマンドで、最初の1回だけ必要です。raylibは`make`が自動で`vendor/`にダウンロードします。
+
+Linux(raylib 4.0以降が必要):
 
 ```
 make run
 ```
 
-raylibが標準の場所にないときは、`include`と`lib`があるフォルダを指定します。
+Linuxでraylibが標準の場所にないときは、`include`と`lib`があるフォルダを指定します。
 
 ```
 make run RAYLIB_DIR=/path/to/raylib
