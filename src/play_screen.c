@@ -2,6 +2,8 @@
 
 #include <math.h>
 
+#include "board_view.h"
+#include "menu.h"
 #include "raylib.h"
 #include "sprite.h"
 #include "text.h"
@@ -12,7 +14,6 @@
 #define PANEL_X (CANVAS_WIDTH - PANEL_WIDTH)
 #define FIELD_MARGIN 32
 #define MAX_CELL_SIZE 96
-#define SPRITE_UNIT 16
 #define PAD_SIZE 64
 #define PAD_GAP 8
 #define PAD_Y 268
@@ -24,9 +25,8 @@
 typedef enum {
     MENU_RESUME,
     MENU_RESTART,
-    MENU_NEXT,
-    MENU_PREVIOUS,
-    MENU_QUIT,
+    MENU_SELECT,
+    MENU_SETTINGS,
     MENU_COUNT
 } MenuItem;
 
@@ -38,33 +38,18 @@ typedef struct {
     Button next;
     Button hint;
     Button menu;
-    Button menu_items[MENU_COUNT];
 } PlayButtons;
 
-static const TextId MENU_TEXTS[MENU_COUNT] = {
-    TEXT_RESUME, TEXT_RESTART, TEXT_NEXT_STAGE, TEXT_PREVIOUS_STAGE, TEXT_QUIT
-};
-
-static const SpriteId ROBOT_SPRITES[ROBOT_TYPE_COUNT] = {
-    SPRITE_ROBOT_PLUS, SPRITE_ROBOT_ARROW, SPRITE_ROBOT_DIAGONAL, SPRITE_ROBOT_LAMP
-};
+static const TextId MENU_ITEMS[MENU_COUNT] = {TEXT_RESUME, TEXT_RESTART, TEXT_TO_SELECT, TEXT_SETTINGS};
 
 static Game game;
 static Game previous;
 static const char *name;
-static bool previous_stage_exists;
-static bool next_stage_exists;
+static bool next_puzzle_exists;
 static bool hint_visible;
 static bool menu_open;
-static int menu_cursor;
 static float state_time;
-static Vector2 last_mouse;
-
-static bool menu_item_enabled(int item)
-{
-    return (item != MENU_NEXT || next_stage_exists)
-        && (item != MENU_PREVIOUS || previous_stage_exists);
-}
+static Menu menu = {MENU_ITEMS, MENU_COUNT, MENU_RESUME, 250.0f};
 
 static bool game_is_lost(void)
 {
@@ -103,16 +88,9 @@ static PlayButtons layout_buttons(void)
     buttons.undo = (Button){{x, 500, 88, 48}, game_can_undo(&game), game_is_lost() || off_answer};
     buttons.redo = (Button){{x + 96, 500, 88, 48}, game_can_redo(&game), false};
     buttons.reset = (Button){{x + 192, 500, 100, 48}, game_can_undo(&game), false};
-    buttons.next = (Button){{x, 572, 292, 64}, game.status == GAME_CLEARED && next_stage_exists, true};
+    buttons.next = (Button){{x, 572, 292, 64}, game.status == GAME_CLEARED, true};
     buttons.hint = (Button){{PANEL_X + 24, 10, 112, 44}, game.status == GAME_PLAYING, hint_visible};
     buttons.menu = (Button){{PANEL_X + 148, 10, 168, 44}, true, false};
-    for (int item = 0; item < MENU_COUNT; item++) {
-        buttons.menu_items[item] = (Button){
-            {CANVAS_WIDTH / 2.0f - 180, 212 + 68.0f * (float)item, 360, 56},
-            menu_item_enabled(item),
-            menu_cursor == item
-        };
-    }
     return buttons;
 }
 
@@ -155,101 +133,73 @@ static Action pressed_action(const PlayButtons *buttons)
     return ACTION_NONE;
 }
 
-static void open_menu(void)
+static PlayResult update_menu(void)
 {
-    menu_open = true;
-    menu_cursor = MENU_RESUME;
-    last_mouse = ui_mouse();
-}
+    int chosen = menu_update(&menu);
 
-static PlayResult choose_menu_item(int item)
-{
-    menu_open = false;
-    switch (item) {
-    case MENU_RESTART:
-        perform_history(game_reset, game_can_undo(&game));
-        return PLAY_CONTINUE;
-    case MENU_NEXT:
-        return PLAY_NEXT_STAGE;
-    case MENU_PREVIOUS:
-        return PLAY_PREVIOUS_STAGE;
-    case MENU_QUIT:
-        return PLAY_QUIT;
-    default:
-        return PLAY_CONTINUE;
-    }
-}
-
-static void move_menu_cursor(int step)
-{
-    do {
-        menu_cursor = (menu_cursor + step + MENU_COUNT) % MENU_COUNT;
-    } while (!menu_item_enabled(menu_cursor));
-}
-
-static PlayResult update_menu(const PlayButtons *buttons)
-{
-    Vector2 mouse = ui_mouse();
-    bool mouse_moved = mouse.x != last_mouse.x || mouse.y != last_mouse.y;
-
-    last_mouse = mouse;
-    for (int item = 0; item < MENU_COUNT; item++) {
-        const Button *button = &buttons->menu_items[item];
-        if (ui_button_clicked(button)) {
-            return choose_menu_item(item);
-        }
-        if (mouse_moved && button->enabled && CheckCollisionPointRec(mouse, button->area)) {
-            menu_cursor = item;
-        }
-    }
-    if (IsKeyPressed(KEY_ESCAPE)) {
+    if (IsKeyPressed(KEY_ESCAPE) || chosen == MENU_RESUME) {
         menu_open = false;
-    } else if (IsKeyPressed(KEY_ENTER)) {
-        return choose_menu_item(menu_cursor);
-    } else if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
-        move_menu_cursor(-1);
-    } else if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
-        move_menu_cursor(1);
+    } else if (chosen == MENU_RESTART) {
+        menu_open = false;
+        perform_history(game_reset, game_can_undo(&game));
+    } else if (chosen == MENU_SELECT) {
+        return PLAY_SELECT;
+    } else if (chosen == MENU_SETTINGS) {
+        return PLAY_SETTINGS;
     }
     return PLAY_CONTINUE;
 }
 
-void play_screen_start(const Stage *stage, const char *stage_name, bool has_previous, bool has_next)
+void play_screen_start(const Stage *stage, const char *stage_name)
 {
     game_start(&game, stage);
     previous = game;
     name = stage_name;
-    previous_stage_exists = has_previous;
-    next_stage_exists = has_next;
+    next_puzzle_exists = false;
     hint_visible = false;
     menu_open = false;
     state_time = MOVE_TIME;
 }
 
+void play_screen_set_next(bool exists)
+{
+    next_puzzle_exists = exists;
+}
+
+static void update_game(const PlayButtons *buttons)
+{
+    if (IsKeyPressed(KEY_Z) || ui_button_clicked(&buttons->undo)) {
+        perform_history(game_undo, game_can_undo(&game));
+    } else if (IsKeyPressed(KEY_X) || ui_button_clicked(&buttons->redo)) {
+        perform_history(game_redo, game_can_redo(&game));
+    } else if (IsKeyPressed(KEY_R) || ui_button_clicked(&buttons->reset)) {
+        perform_history(game_reset, game_can_undo(&game));
+    } else if (IsKeyPressed(KEY_H) || ui_button_clicked(&buttons->hint)) {
+        hint_visible = game.status == GAME_PLAYING && !hint_visible;
+    } else {
+        perform_action(pressed_action(buttons));
+    }
+}
+
 PlayResult play_screen_update(void)
 {
     PlayButtons buttons = layout_buttons();
+    GameStatus status = game.status;
 
     state_time += GetFrameTime();
     if (menu_open) {
-        return update_menu(&buttons);
+        return update_menu();
     }
     if (IsKeyPressed(KEY_ESCAPE) || ui_button_clicked(&buttons.menu)) {
-        open_menu();
-    } else if (buttons.next.enabled && (IsKeyPressed(KEY_ENTER) || ui_button_clicked(&buttons.next))) {
-        return PLAY_NEXT_STAGE;
-    } else if (IsKeyPressed(KEY_Z) || ui_button_clicked(&buttons.undo)) {
-        perform_history(game_undo, game_can_undo(&game));
-    } else if (IsKeyPressed(KEY_X) || ui_button_clicked(&buttons.redo)) {
-        perform_history(game_redo, game_can_redo(&game));
-    } else if (IsKeyPressed(KEY_R) || ui_button_clicked(&buttons.reset)) {
-        perform_history(game_reset, game_can_undo(&game));
-    } else if (IsKeyPressed(KEY_H) || ui_button_clicked(&buttons.hint)) {
-        hint_visible = game.status == GAME_PLAYING && !hint_visible;
-    } else {
-        perform_action(pressed_action(&buttons));
+        menu_open = true;
+        menu.cursor = MENU_RESUME;
+        return PLAY_CONTINUE;
     }
-    return PLAY_CONTINUE;
+    if (buttons.next.enabled && (IsKeyPressed(KEY_ENTER) || ui_button_clicked(&buttons.next))) {
+        return next_puzzle_exists ? PLAY_NEXT : PLAY_SELECT;
+    }
+    update_game(&buttons);
+    return status != GAME_CLEARED && game.status == GAME_CLEARED ? PLAY_CLEARED : PLAY_CONTINUE;
 }
 
 static float move_progress(void)
@@ -260,11 +210,8 @@ static float move_progress(void)
 
 static Rectangle board_area(void)
 {
-    int fit_width = (PANEL_X - 2 * FIELD_MARGIN) / game.stage->cols;
-    int fit_height = (CANVAS_HEIGHT - HEADER_HEIGHT - 2 * FIELD_MARGIN) / game.stage->rows;
-    int size = fit_width < fit_height ? fit_width : fit_height;
-
-    size = size > MAX_CELL_SIZE ? MAX_CELL_SIZE : size / SPRITE_UNIT * SPRITE_UNIT;
+    int size = board_cell_size(game.stage, PANEL_X - 2 * FIELD_MARGIN,
+        CANVAS_HEIGHT - HEADER_HEIGHT - 2 * FIELD_MARGIN, MAX_CELL_SIZE);
     int width = size * game.stage->cols;
     int height = size * game.stage->rows;
     int x = (PANEL_X - width) / 2;
@@ -276,156 +223,6 @@ static Rectangle board_area(void)
     return (Rectangle){(float)x, (float)y, (float)width, (float)height};
 }
 
-static Rectangle cell_area(Rectangle board, Cell cell)
-{
-    float size = board.width / (float)game.stage->cols;
-    return (Rectangle){board.x + size * (float)cell.col, board.y + size * (float)cell.row, size, size};
-}
-
-static Vector2 cell_center(Rectangle board, Cell cell)
-{
-    Rectangle area = cell_area(board, cell);
-    return (Vector2){area.x + area.width / 2.0f, area.y + area.height / 2.0f};
-}
-
-static float lerp(float from, float to, float amount)
-{
-    return from + (to - from) * amount;
-}
-
-static Rectangle lerp_area(Rectangle from, Rectangle to, float amount)
-{
-    return (Rectangle){
-        lerp(from.x, to.x, amount), lerp(from.y, to.y, amount),
-        lerp(from.width, to.width, amount), lerp(from.height, to.height, amount)
-    };
-}
-
-static bool cell_is_occupied(const Game *state, Cell cell)
-{
-    if (cell_equal(cell, state->spy) || cell_equal(cell, state->stage->door)) {
-        return true;
-    }
-    for (int i = 0; i < state->stage->robot_count; i++) {
-        if (cell_equal(cell, state->robots[i].cell)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static Rectangle slot_area(Rectangle cell, int slot)
-{
-    float unit = cell.width / 6.0f;
-
-    switch (slot) {
-    case 0:
-        return (Rectangle){cell.x + unit * 0.25f, cell.y + unit * 0.25f, unit * 4.0f, unit * 4.0f};
-    case 1:
-        return (Rectangle){cell.x + unit * 3.75f, cell.y + unit * 0.25f, unit * 2.0f, unit * 2.0f};
-    default:
-        return (Rectangle){cell.x + unit * 0.25f, cell.y + unit * 3.75f, unit * 2.0f, unit * 2.0f};
-    }
-}
-
-static Rectangle robot_area(const Game *state, Rectangle board, int index)
-{
-    Cell cell = state->robots[index].cell;
-    int slot = cell_equal(cell, state->spy) ? 1 : 0;
-
-    for (int i = 0; i < index; i++) {
-        slot += cell_equal(cell, state->robots[i].cell) ? 1 : 0;
-    }
-    return slot_area(cell_area(board, cell), slot);
-}
-
-static Rectangle door_area(const Game *state, Rectangle board)
-{
-    Cell cell = state->stage->door;
-    int slot = cell_equal(cell, state->spy) ? 1 : 0;
-
-    for (int i = 0; i < state->stage->robot_count; i++) {
-        slot += cell_equal(cell, state->robots[i].cell) ? 1 : 0;
-    }
-    return slot_area(cell_area(board, cell), slot);
-}
-
-static void draw_floor(Rectangle board)
-{
-    for (int row = 0; row < game.stage->rows; row++) {
-        for (int col = 0; col < game.stage->cols; col++) {
-            Cell cell = {row, col};
-            if (stage_has_cell(game.stage, cell)) {
-                sprite_draw(game.watched[row][col] ? SPRITE_FLOOR_WATCHED : SPRITE_FLOOR, cell_area(board, cell));
-            }
-        }
-    }
-}
-
-static void draw_trail(Rectangle board)
-{
-    float thickness = board.width / (float)game.stage->cols / 12.0f;
-    Color color = Fade(COLOR_TRAIL, 0.8f);
-
-    for (int turn = 1; turn <= game.turn; turn++) {
-        Vector2 from = cell_center(board, game.trail[turn - 1]);
-        Vector2 to = cell_center(board, game.trail[turn]);
-        if (turn == game.turn && game.turn > previous.turn) {
-            to.x = lerp(from.x, to.x, move_progress());
-            to.y = lerp(from.y, to.y, move_progress());
-        }
-        DrawRectangleRec((Rectangle){
-            fminf(from.x, to.x) - thickness / 2.0f, fminf(from.y, to.y) - thickness / 2.0f,
-            fabsf(to.x - from.x) + thickness, fabsf(to.y - from.y) + thickness
-        }, color);
-    }
-}
-
-static void draw_arrows(Rectangle board, bool arrows_only)
-{
-    for (int row = 0; row < game.stage->rows; row++) {
-        for (int col = 0; col < game.stage->cols; col++) {
-            Cell cell = {row, col};
-            Rectangle area = cell_area(board, cell);
-            float unit = area.width / 6.0f;
-            bool flipped = game.flipped[row][col];
-            Color color = flipped ? COLOR_ACCENT : COLOR_ARROW;
-
-            if (!stage_has_cell(game.stage, cell)) {
-                continue;
-            }
-            if (cell_is_occupied(&game, cell) && !arrows_only) {
-                Rectangle badge = {area.x + unit * 3.9f, area.y + unit * 3.9f, unit * 1.9f, unit * 1.9f};
-                DrawRectangleRec(badge, flipped ? COLOR_ACCENT : COLOR_BACKGROUND);
-                sprite_draw_rotated(SPRITE_ARROW, badge, game.board[row][col], flipped ? COLOR_BACKGROUND : WHITE);
-            } else {
-                Rectangle center = {area.x + unit, area.y + unit, unit * 4.0f, unit * 4.0f};
-                sprite_draw_rotated(SPRITE_ARROW, center, game.board[row][col], color);
-            }
-        }
-    }
-}
-
-static void draw_characters(Rectangle board)
-{
-    float progress = move_progress();
-    Rectangle spy_from = slot_area(cell_area(board, previous.spy), 0);
-    Rectangle spy_to = slot_area(cell_area(board, game.spy), 0);
-
-    sprite_draw(SPRITE_DOOR, lerp_area(door_area(&previous, board), door_area(&game, board), progress));
-    for (int i = 0; i < game.stage->robot_count; i++) {
-        const Robot *robot = &game.robots[i];
-        Rectangle area = lerp_area(robot_area(&previous, board, i), robot_area(&game, board, i), progress);
-
-        sprite_draw(ROBOT_SPRITES[robot->type], area);
-        if (robot->type == ROBOT_LAMP) {
-            Rectangle light = {area.x + area.width / 4.0f, area.y, area.width / 2.0f, area.height / 2.0f};
-            sprite_draw_rotated(SPRITE_ARROW, light, robot->facing, COLOR_BACKGROUND);
-        }
-    }
-    sprite_draw(SPRITE_SPY, lerp_area(spy_from, spy_to, progress));
-}
-
 static void draw_cell_marks(Rectangle board)
 {
     Action hinted = hinted_action();
@@ -433,16 +230,16 @@ static void draw_cell_marks(Rectangle board)
     for (int row = 0; row < game.stage->rows; row++) {
         for (int col = 0; col < game.stage->cols; col++) {
             if (game.flipped[row][col]) {
-                DrawRectangleLinesEx(cell_area(board, (Cell){row, col}), 4.0f, COLOR_ACCENT);
+                DrawRectangleLinesEx(board_cell_area(game.stage, board, (Cell){row, col}), 4.0f, COLOR_ACCENT);
             }
         }
     }
     if (hinted != ACTION_NONE) {
         Cell target = hinted == ACTION_FLIP ? game.spy : cell_step(game.spy, (Direction)hinted);
-        DrawRectangleLinesEx(cell_area(board, target), 6.0f, Fade(COLOR_ACCENT, 0.3f + 0.7f * ui_pulse()));
+        DrawRectangleLinesEx(board_cell_area(game.stage, board, target), 6.0f, Fade(COLOR_ACCENT, 0.3f + 0.7f * ui_pulse()));
     }
     if (game.status == GAME_CAUGHT && state_time > MOVE_TIME) {
-        DrawRectangleLinesEx(cell_area(board, game.spy), 6.0f, COLOR_ALERT);
+        DrawRectangleLinesEx(board_cell_area(game.stage, board, game.spy), 6.0f, COLOR_ALERT);
     }
 }
 
@@ -457,13 +254,13 @@ static void draw_board(void)
 
     DrawRectangleRec(frame, COLOR_PANEL);
     DrawRectangleLinesEx(frame, BOARD_BORDER / 2.0f, COLOR_LINE);
-    draw_floor(board);
+    board_draw_floor(&game, board);
     if (!arrows_only) {
-        draw_trail(board);
+        board_draw_trail(&game, &previous, board, move_progress());
     }
-    draw_arrows(board, arrows_only);
+    board_draw_arrows(&game, board, arrows_only);
     if (!arrows_only) {
-        draw_characters(board);
+        board_draw_characters(&game, &previous, board, move_progress());
     }
     draw_cell_marks(board);
 }
@@ -484,7 +281,7 @@ static void draw_counters(void)
 
     text_draw(text_get(TEXT_TURNS_LEFT), x, 84, 20, COLOR_TEXT_SUB);
     text_draw(turns, x, 108, 48, COLOR_ACCENT);
-    text_draw(TextFormat(" / %d%s", game.stage->turns, text_get(TEXT_TURNS_UNIT)),
+    text_draw(TextFormat(text_get(TEXT_TURNS_LIMIT), game.stage->turns),
         x + (float)text_width(turns, 48), 128, 24, COLOR_TEXT_SUB);
     if (game.stage->flips > 0) {
         text_draw(text_get(TEXT_FLIPS_LEFT), x, 176, 20, COLOR_TEXT_SUB);
@@ -507,7 +304,7 @@ static void draw_pad(const PlayButtons *buttons)
             PAD_ICON_SIZE, PAD_ICON_SIZE
         };
         ui_draw_button(button);
-        sprite_draw_rotated(SPRITE_ARROW, icon, action, Fade(COLOR_TEXT, button->enabled ? 1.0f : 0.35f));
+        sprite_draw_rotated(SPRITE_ARROW, icon, 90.0f * (float)action, Fade(COLOR_TEXT, button->enabled ? 1.0f : 0.35f));
     }
     ui_draw_text_button(&buttons->actions[ACTION_FLIP], text_get(TEXT_FLIP), 24);
 }
@@ -529,7 +326,7 @@ static void draw_panel(const PlayButtons *buttons)
     ui_draw_text_button(&buttons->redo, text_get(TEXT_REDO), 24);
     ui_draw_text_button(&buttons->reset, text_get(TEXT_RESET), 20);
     if (buttons->next.enabled) {
-        ui_draw_text_button(&buttons->next, text_get(TEXT_NEXT_STAGE), 32);
+        ui_draw_text_button(&buttons->next, text_get(next_puzzle_exists ? TEXT_NEXT_STAGE : TEXT_TO_SELECT), 32);
     } else {
         draw_key_guide();
     }
@@ -550,18 +347,15 @@ static void draw_result_glow(void)
     }
 }
 
-static void draw_menu(const PlayButtons *buttons)
+static void draw_menu(void)
 {
-    Rectangle window = {CANVAS_WIDTH / 2.0f - 240, 120, 480, 460};
-    Rectangle heading = {window.x, window.y + 24, window.width, 48};
+    Rectangle heading = {0.0f, 150.0f, CANVAS_WIDTH, 64.0f};
+    Rectangle guide = {0.0f, CANVAS_HEIGHT - 56.0f, CANVAS_WIDTH, 32.0f};
 
     DrawRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, Fade(BLACK, 0.7f));
-    DrawRectangleRec(window, COLOR_PANEL);
-    DrawRectangleLinesEx(window, 4.0f, COLOR_LINE);
-    text_draw_centered(text_get(TEXT_MENU), heading, 32, COLOR_TEXT);
-    for (int item = 0; item < MENU_COUNT; item++) {
-        ui_draw_text_button(&buttons->menu_items[item], text_get(MENU_TEXTS[item]), 24);
-    }
+    text_draw_centered(text_get(TEXT_MENU), heading, 48, COLOR_TEXT);
+    menu_draw(&menu);
+    text_draw_centered(text_get(TEXT_GUIDE_PLAY_MENU), guide, 20, COLOR_TEXT_SUB);
 }
 
 void play_screen_draw(void)
@@ -573,6 +367,6 @@ void play_screen_draw(void)
     draw_panel(&buttons);
     draw_result_glow();
     if (menu_open) {
-        draw_menu(&buttons);
+        draw_menu();
     }
 }

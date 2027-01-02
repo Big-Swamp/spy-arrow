@@ -32,7 +32,18 @@ void ui_close(void);
 void ui_begin_frame(void);
 void ui_end_frame(void);
 
+void ui_set_fullscreen(bool fullscreen);
+
 Vector2 ui_mouse(void);
+bool ui_mouse_moved(void);
+bool ui_area_hovered(Rectangle area);
+bool ui_area_clicked(Rectangle area);
+bool ui_pressed_up(void);
+bool ui_pressed_down(void);
+bool ui_pressed_left(void);
+bool ui_pressed_right(void);
+bool ui_pressed_decide(void);
+
 bool ui_button_clicked(const Button *button);
 void ui_draw_button(const Button *button);
 void ui_draw_text_button(const Button *button, const char *text, int size);

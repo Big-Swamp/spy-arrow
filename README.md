@@ -20,9 +20,18 @@ C言語と[raylib](https://www.raylib.com/)で作っています。
 
 どのロボットも、自分のいるマスは見えています。
 
+## 画面の流れ
+
+タイトル画面から「はじめる」を選ぶと、ステージ選択に進みます。1つのSTAGEは最大6問です。
+
+- STAGE 2は、STAGE 1の問題をすべてクリアすると開きます。
+- STAGE 3からは、1つ前のSTAGEの問題を3つクリアすると開きます。
+
+クリア記録と設定は、ゲームと同じ場所の`save/`に自動で保存されます。`save/progress.txt`を消すと、最初からになります。
+
 ## 操作
 
-画面右のボタンでも操作できます。
+メニューは矢印キーで選び、Enterで決定、Escで戻ります。マウスでも選べます。プレイ中は画面右のボタンでも操作できます。
 
 | キー | 動き |
 | --- | --- |
@@ -32,7 +41,7 @@ C言語と[raylib](https://www.raylib.com/)で作っています。
 | R | 最初から |
 | H | ヒント |
 | Shift(押している間) | 矢印だけを表示 |
-| Enter | クリア後に次の問題へ |
+| Enter | クリア後に次へ進む |
 | Esc | メニュー |
 
 ## 動かし方
@@ -66,7 +75,7 @@ make run RAYLIB_DIR=/path/to/raylib
 make test
 ```
 
-ルールの動きと、`stages/`の全問題について、答えの手順でクリアできることと解が1つだけであることを確かめます。
+ルールの動き、保存と読み込み、STAGEの開放条件を確かめます。`stages/`の全問題について、答えの手順でクリアできることと、解が1つだけであることも確かめます。
 
 ## フォルダの中身
 
@@ -75,15 +84,18 @@ make test
 | `src/game.c` | ルールと判定 |
 | `src/stage.c` | 問題ファイルの読み込み |
 | `src/stage_list.c` | 問題の一覧 |
-| `src/play_screen.c` | プレイ画面 |
-| `src/ui.c` `src/text.c` `src/sprite.c` | ボタンとウィンドウ、文字、画像 |
+| `src/progress.c` `src/settings.c` `src/save_file.c` | クリア記録、設定、ファイルへの保存 |
+| `src/main.c` | 起動と画面の切り替え |
+| `src/title_screen.c` `src/select_screen.c` `src/play_screen.c` `src/settings_screen.c` | 各画面 |
+| `src/board_view.c` `src/menu.c` | 盤面の表示、縦に並ぶメニュー |
+| `src/ui.c` `src/text.c` `src/sprite.c` | ウィンドウとボタン、日本語と英語の文字、画像 |
 | `stages/` | 問題ファイル |
 | `assets/` | 画像とフォント |
 | `tests/` | テスト |
 
 ## 問題の追加
 
-`stages/`に`3-1.txt`のような名前で置くと、自動で読み込まれます。番号は続きにします。
+`stages/`に`3-1.txt`のような名前で置くと、自動で読み込まれます。番号は続きにします。1つのSTAGEに置けるのは6問までです。
 
 ```
 # Stage 1-1

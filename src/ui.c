@@ -65,11 +65,66 @@ Vector2 ui_mouse(void)
     return mouse;
 }
 
+void ui_set_fullscreen(bool fullscreen)
+{
+    int monitor = GetCurrentMonitor();
+
+    if (IsWindowFullscreen() == fullscreen) {
+        return;
+    }
+    if (fullscreen) {
+        SetWindowSize(GetMonitorWidth(monitor), GetMonitorHeight(monitor));
+        ToggleFullscreen();
+    } else {
+        ToggleFullscreen();
+        SetWindowSize(CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+}
+
+bool ui_mouse_moved(void)
+{
+    Vector2 delta = GetMouseDelta();
+    return delta.x != 0.0f || delta.y != 0.0f;
+}
+
+bool ui_area_hovered(Rectangle area)
+{
+    return CheckCollisionPointRec(ui_mouse(), area);
+}
+
+bool ui_area_clicked(Rectangle area)
+{
+    return IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && ui_area_hovered(area);
+}
+
+bool ui_pressed_up(void)
+{
+    return IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W);
+}
+
+bool ui_pressed_down(void)
+{
+    return IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S);
+}
+
+bool ui_pressed_left(void)
+{
+    return IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
+}
+
+bool ui_pressed_right(void)
+{
+    return IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
+}
+
+bool ui_pressed_decide(void)
+{
+    return IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || IsKeyPressed(KEY_SPACE);
+}
+
 bool ui_button_clicked(const Button *button)
 {
-    return button->enabled
-        && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)
-        && CheckCollisionPointRec(ui_mouse(), button->area);
+    return button->enabled && ui_area_clicked(button->area);
 }
 
 float ui_pulse(void)
@@ -79,7 +134,7 @@ float ui_pulse(void)
 
 void ui_draw_button(const Button *button)
 {
-    bool hovered = button->enabled && CheckCollisionPointRec(ui_mouse(), button->area);
+    bool hovered = button->enabled && ui_area_hovered(button->area);
 
     DrawRectangleRec(button->area, hovered ? COLOR_BUTTON_HOVER : COLOR_BUTTON);
     DrawRectangleLinesEx(button->area, BORDER, COLOR_LINE);
