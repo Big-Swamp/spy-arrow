@@ -3,7 +3,9 @@ BUILD_DIR = build
 
 SOURCES = $(wildcard src/*.c)
 OBJECTS = $(SOURCES:src/%.c=$(BUILD_DIR)/%.o)
-TEST_SOURCES = tests/test_game.c src/game.c src/stage.c
+GAME_TEST_SOURCES = tests/test_game.c src/game.c src/stage.c
+SAVE_TEST_SOURCES = tests/test_save.c src/progress.c src/settings.c src/save_file.c src/stage_list.c src/stage.c
+TEST_CFLAGS = -std=c11 -Wall -Wextra -g
 STAGES = $(sort $(wildcard stages/*.txt))
 
 CFLAGS = -std=c11 -Wall -Wextra -O2 -MMD -MP
@@ -33,8 +35,11 @@ $(TARGET): $(OBJECTS)
 $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR) $(RAYLIB_LIBRARY)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/test_game: $(TEST_SOURCES) $(wildcard src/*.h) | $(BUILD_DIR)
-	$(CC) -std=c11 -Wall -Wextra -g -o $@ $(TEST_SOURCES)
+$(BUILD_DIR)/test_game: $(GAME_TEST_SOURCES) $(wildcard src/*.h) | $(BUILD_DIR)
+	$(CC) $(TEST_CFLAGS) -o $@ $(GAME_TEST_SOURCES)
+
+$(BUILD_DIR)/test_save: $(SAVE_TEST_SOURCES) $(wildcard src/*.h) | $(BUILD_DIR)
+	$(CC) $(TEST_CFLAGS) -o $@ $(SAVE_TEST_SOURCES)
 
 ifneq ($(RAYLIB_NAME),)
 $(RAYLIB_LIBRARY):
@@ -49,8 +54,9 @@ $(BUILD_DIR):
 run: $(TARGET)
 	./$(TARGET)
 
-test: $(BUILD_DIR)/test_game
+test: $(BUILD_DIR)/test_game $(BUILD_DIR)/test_save
 	./$(BUILD_DIR)/test_game $(STAGES)
+	./$(BUILD_DIR)/test_save
 
 clean:
 	rm -rf $(BUILD_DIR) $(TARGET)

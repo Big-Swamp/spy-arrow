@@ -1,4 +1,5 @@
 /build/
 /vendor/
+/save/
 /spy_arrow
 .DS_Store
